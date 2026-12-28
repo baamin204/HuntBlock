@@ -1,0 +1,293 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>HuntBlock</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <div class="app">
+      <header class="app-header">
+        <div class="brand">
+          <span class="brand-mark" aria-hidden="true">H</span>
+          <div class="brand-text">
+            <h1>HuntBlock</h1>
+            <p>مسدودسازی زمان‌بندی‌شدهٔ سایت‌ها</p>
+          </div>
+        </div>
+      </header>
+
+      <nav class="tabs" role="tablist" aria-label="بخش‌های افزونه">
+        <button
+          class="tab is-active"
+          id="tab-dashboard"
+          type="button"
+          role="tab"
+          aria-selected="true"
+          aria-controls="panel-dashboard"
+          data-tab="dashboard"
+        >
+          داشبورد
+        </button>
+        <button
+          class="tab"
+          id="tab-schedule"
+          type="button"
+          role="tab"
+          aria-selected="false"
+          aria-controls="panel-schedule"
+          data-tab="schedule"
+          tabindex="-1"
+        >
+          برنامه هفتگی
+        </button>
+        <button
+          class="tab"
+          id="tab-websites"
+          type="button"
+          role="tab"
+          aria-selected="false"
+          aria-controls="panel-websites"
+          data-tab="websites"
+          tabindex="-1"
+        >
+          سایت‌ها
+        </button>
+      </nav>
+
+      <p id="notice" class="notice" role="status" hidden></p>
+
+      <main class="content">
+        <!-- Dashboard -->
+        <section
+          class="panel"
+          id="panel-dashboard"
+          role="tabpanel"
+          aria-labelledby="tab-dashboard"
+        >
+          <div class="card status-card">
+            <div class="status-head">
+              <span class="section-label">وضعیت فعلی</span>
+              <span id="statusBadge" class="badge">—</span>
+            </div>
+            <p id="statusDetail" class="status-detail"></p>
+
+            <dl class="stats">
+              <div class="stat">
+                <dt>بازهٔ فعال</dt>
+                <dd id="currentRange">—</dd>
+              </div>
+              <div class="stat">
+                <dt id="countdownLabel">زمان باقی‌مانده</dt>
+                <dd id="countdown" class="countdown" dir="ltr">—</dd>
+              </div>
+              <div class="stat">
+                <dt>سایت‌های در حال مسدودسازی</dt>
+                <dd id="blockedCount">۰</dd>
+              </div>
+            </dl>
+          </div>
+
+          <!-- Active: schedule and domain deletion are locked; controlled off is below -->
+          <div id="activeLockNote" class="card lock-note" hidden>
+            <p>
+              در بازهٔ فعال، ویرایش یا حذف بازه‌ها و حذف دامنه‌ها قفل است. برای خاموش‌کردن
+              موقت از گزینهٔ زیر استفاده کنید.
+            </p>
+          </div>
+
+          <!-- Paused (controlled off for one upcoming/current block) -->
+          <div id="pausePanel" class="card pause-panel" hidden>
+            <h2>خاموشی موقت فعال است</h2>
+            <p class="pause-lead">
+              بلاکر در حال حاضر مسدود نمی‌کند و در پایان بازهٔ زیر خودکار روشن می‌شود.
+            </p>
+            <dl class="stats stats-compact">
+              <div class="stat">
+                <dt id="pauseTargetLabel">بازهٔ در حال رد شدن</dt>
+                <dd id="pauseTarget">—</dd>
+              </div>
+              <div class="stat">
+                <dt>روشن‌شدن خودکار</dt>
+                <dd id="pauseResumeAt">—</dd>
+              </div>
+            </dl>
+            <p class="fineprint">
+              تا زمان روشن‌شدن خودکار، برنامهٔ هفتگی قابل ویرایش نیست. مدیریت دامنه‌ها آزاد است و
+              می‌توانید همین حالا بلاکر را روشن کنید.
+            </p>
+            <button id="resumeBtn" class="btn primary" type="button">روشن‌کردن بلاکر</button>
+          </div>
+
+          <!-- Inactive normal, with an upcoming block -->
+          <div id="offPanel" class="card off-panel" hidden>
+            <h2>خاموش‌کردن موقت</h2>
+            <p id="offHint" class="off-hint"></p>
+            <button id="holdBtn" class="hold-btn" type="button">
+              <span id="holdLabel">برای خاموش‌کردن موقت، ۲۰ ثانیه نگه دارید</span>
+              <span class="hold-track" aria-hidden="true">
+                <span id="holdFill" class="hold-fill"></span>
+              </span>
+            </button>
+            <p class="fineprint">
+              فقط بازهٔ بعدی رد می‌شود؛ در پایان آن بلاکر خودکار روشن می‌شود و تا آن زمان
+              برنامهٔ هفتگی قفل است.
+            </p>
+          </div>
+
+          <!-- Inactive normal, nothing to skip -->
+          <div id="offUnavailable" class="card muted-card" hidden>
+            <p>بازهٔ مسدودسازی در پیش نیست؛ خاموش‌کردن موقت لازم نیست.</p>
+          </div>
+        </section>
+
+        <!-- Schedule -->
+        <section
+          class="panel"
+          id="panel-schedule"
+          role="tabpanel"
+          aria-labelledby="tab-schedule"
+          hidden
+        >
+          <div class="panel-head">
+            <h2>برنامهٔ هفتگی</h2>
+            <p class="hint">
+              هر بازه در روزهای انتخاب‌شده تکرار می‌شود. اگر پایان کوچک‌تر یا مساوی شروع باشد،
+              بازه از نیمه‌شب عبور می‌کند.
+            </p>
+          </div>
+
+          <p id="scheduleLockNote" class="lock-inline" hidden>
+            در خاموشی موقت، برنامهٔ هفتگی قفل است.
+          </p>
+
+          <button id="addIntervalBtn" class="btn primary add-btn" type="button">
+            + افزودن بازه
+          </button>
+
+          <form id="intervalForm" class="card form-card" novalidate hidden>
+            <h3 id="intervalFormTitle">افزودن بازه</h3>
+
+            <div class="time-row">
+              <label class="field">
+                <span>ساعت شروع</span>
+                <input id="intervalStart" type="time" required />
+              </label>
+              <label class="field">
+                <span>ساعت پایان</span>
+                <input id="intervalEnd" type="time" required />
+              </label>
+            </div>
+
+            <fieldset class="days-field">
+              <legend>روزهای هفته</legend>
+              <div id="dayCheckboxes" class="days-grid"></div>
+            </fieldset>
+
+            <p class="fineprint">
+              نمونه: ۲۳:۰۰ تا ۰۲:۰۰ یعنی تا ۰۲:۰۰ روز بعد. پایان ۰۰:۰۰ یعنی پایان همان روز و
+              شروعِ برابر با پایان یعنی ۲۴ ساعت.
+            </p>
+
+            <p id="intervalFormError" class="form-error" role="alert" hidden></p>
+
+            <div class="form-actions">
+              <button id="saveIntervalBtn" class="btn primary" type="submit">ذخیره</button>
+              <button id="cancelIntervalBtn" class="btn" type="button">انصراف</button>
+            </div>
+          </form>
+
+          <p id="scheduleIntro" class="hint" hidden>
+            هر بازه در همهٔ روزهای انتخاب‌شده مشترک است؛ برای تغییر آن، از هر روزی که نمایش داده
+            شده می‌توانید استفاده کنید. بازه‌های عبوری از نیمه‌شب در خلاصهٔ روز بعد هم لحاظ
+            می‌شوند.
+          </p>
+
+          <div id="weekList" class="week-list"></div>
+        </section>
+
+        <!-- Websites -->
+        <section
+          class="panel"
+          id="panel-websites"
+          role="tabpanel"
+          aria-labelledby="tab-websites"
+          hidden
+        >
+          <div class="panel-head">
+            <h2>سایت‌ها</h2>
+            <p class="hint">
+              دامنه و همهٔ زیردامنه‌های آن مسدود می‌شود. واردکردن با یا بدون
+              <span dir="ltr">www</span> یکسان است.
+            </p>
+          </div>
+
+          <form id="domainForm" class="domain-form" novalidate>
+            <label class="sr-only" for="domainInput">دامنه</label>
+            <input
+              id="domainInput"
+              type="text"
+              dir="ltr"
+              inputmode="url"
+              autocomplete="off"
+              autocapitalize="none"
+              autocorrect="off"
+              spellcheck="false"
+              placeholder="example.com"
+            />
+            <button id="addDomainBtn" class="btn primary" type="submit">افزودن</button>
+          </form>
+          <p id="domainError" class="form-error" role="alert" hidden></p>
+
+          <p id="domainsNote" class="lock-inline" hidden></p>
+
+          <ul id="domainList" class="domain-list"></ul>
+        </section>
+      </main>
+
+      <footer class="app-footer">
+        <span class="signature" dir="ltr">AM¡N</span>
+      </footer>
+    </div>
+
+    <!-- Hold + type confirmation for the controlled off switch -->
+    <dialog id="pauseDialog" class="modal" aria-labelledby="pauseDialogTitle">
+      <div class="modal-body">
+        <h2 id="pauseDialogTitle">خاموش‌کردن موقت بلاکر</h2>
+        <p id="pauseDialogSummary" class="modal-text"></p>
+        <p class="modal-text">برای ادامه، این جمله را دقیقاً تایپ کنید:</p>
+
+        <p id="pausePhrase" class="phrase-box" dir="rtl"></p>
+
+        <label class="sr-only" for="phraseInput">جملهٔ تأیید</label>
+        <input
+          id="phraseInput"
+          class="phrase-input"
+          type="text"
+          dir="rtl"
+          autocomplete="off"
+          autocorrect="off"
+          autocapitalize="off"
+          spellcheck="false"
+          maxlength="200"
+        />
+
+        <p class="fineprint">
+          کپی و چسباندن غیرفعال است. نیم‌فاصله و علائم نگارشی اجباری نیستند.
+        </p>
+
+        <p id="pauseDialogError" class="form-error" role="alert" hidden></p>
+
+        <div class="modal-actions">
+          <button id="pauseConfirmBtn" class="btn danger" type="button" disabled>
+            خاموش‌کردن
+          </button>
+          <button id="pauseCancelBtn" class="btn" type="button">انصراف</button>
+        </div>
+      </div>
+    </dialog>
+
+    <script type="module" src="popup.js"></script>
+  </body>
+</html>
